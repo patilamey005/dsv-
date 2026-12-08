@@ -1,0 +1,75 @@
+pip install pandas numpy matplotlib seaborn scikit-learn
+
+import pandas as pd
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score
+
+# Load datasets
+air = pd.read_csv("air_quality.csv")
+heart = pd.read_csv("heart_disease.csv")
+
+# 1. DATA CLEANING
+air.drop_duplicates(inplace=True)
+heart.drop_duplicates(inplace=True)
+
+air.fillna(air.median(numeric_only=True), inplace=True)
+heart.fillna(heart.median(numeric_only=True), inplace=True)
+
+# 2. ERROR CORRECTING
+air.columns = air.columns.str.strip().str.lower()
+heart.columns = heart.columns.str.strip().str.lower()
+
+for col in air.select_dtypes(include=np.number):
+    air.loc[air[col] < 0, col] = np.nan
+
+air.fillna(air.median(numeric_only=True), inplace=True)
+
+# 3. DATA TRANSFORMATION
+air = pd.get_dummies(air, drop_first=True)
+heart = pd.get_dummies(heart, drop_first=True)
+
+scaler = StandardScaler()
+air[air.select_dtypes(include=np.number).columns] = scaler.fit_transform(
+    air.select_dtypes(include=np.number)
+)
+
+# 4. DATA INTEGRATION
+common = list(set(air.columns) & set(heart.columns))
+
+if common:
+    integrated = pd.merge(air, heart, on=common)
+    integrated.to_csv("integrated_data.csv", index=False)
+    print("Data Integration Completed")
+else:
+    print("No common columns available for integration")
+
+# 5. DATA MODEL BUILDING
+heart = pd.read_csv("heart_disease.csv")
+
+target = "target"  # Change according to your dataset
+
+X = heart.drop(columns=[target])
+y = heart[target]
+
+X = pd.get_dummies(X, drop_first=True)
+X = X.fillna(X.median(numeric_only=True))
+
+X_train, X_test, y_train, y_test = train_test_split(
+       X, y, test_size=0.2, random_state=42
+)
+
+model = RandomForestClassifier(random_state=42)
+model.fit(X_train, y_train)
+
+predictions = model.predict(X_test)
+
+print("Model Accuracy:", accuracy_score(y_test, predictions) * 100, "%")
+
+# Save cleaned datasets
+air.to_csv("cleaned_air_quality.csv", index=False)
+heart.to_csv("cleaned_heart_disease.csv", index=False)
+
+print("All Operations Completed Successfully!")

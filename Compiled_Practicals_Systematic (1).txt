@@ -1,0 +1,287 @@
+DATA SCIENCE PRACTICALS — COMPILED NOTES PR1 TO PR8 (CONTENT INCLUDED IN
+THE PROVIDED TEXT)
+========================================================================
+
+CONTENTS 1. PR1 — Data Wrangling I 2. PR2 — Data Wrangling II: Data
+Pre-processing and Cleaning 3. PR3 — Descriptive Statistics: Central
+Tendency and Variability
+
+NOTE: The uploaded text contains PR1, PR2, and PR3 only. No PR4–PR8
+content was present in that text.
+
+========================================================================
+PR1: Data Wrangling I
+========================================================================
+
+Manual Reference: Pages 3–5 | Code: DSV_1_PR.ipynb Dataset:
+Churn_Modelling.csv (10000 rows × 14 columns — bank customer churn
+dataset)
+
+Objective (Manual)
+
+Load an open-source dataset into a Pandas DataFrame, check missing
+values and dimensions, generate summary statistics, format/normalize
+data types, and convert categorical variables into numeric form.
+
+Key Lines & What They Do
+
+Importing & Loading Data
+
+df = pd.read_csv(‘Churn_Modelling.csv’) — Reads the CSV file into a
+Pandas DataFrame df.
+
+Exploring Structure & Summary Statistics
+
+df.head() / df.tail() — Displays the first 5 / last 5 rows to quickly
+verify the data loaded properly. df.describe() — Prints summary
+statistics (count, mean, std, min, 25%, 50%, 75%, max) for all numeric
+columns. df.info() — Shows column names, non-null counts, and data types
+(dtypes). df.shape — Returns (10000, 14) (rows, columns). df.axes /
+df.sample() — Returns the row/column index labels (axes) and a random
+row (sample()).
+
+Checking Duplicates & Missing Values
+
+df.duplicated().sum(), .any(), .all() — Counts total duplicate rows and
+checks if any or all rows are duplicates. df.isnull().sum() — Counts
+NaN/missing values per column.
+
+Data Formatting (Fixing Data Types)
+
+df[‘Age’] = df[‘Age’].astype(float) — Casts Age from integer to float.
+df[‘CustomerId’] = df[‘CustomerId’].astype(str) — Converts CustomerId to
+str because it is an identifier, not a number for math operations.
+df[col] = df[col].astype(‘category’) — Converts HasCrCard,
+IsActiveMember, Exited, Geography, and Gender to Pandas category type
+for proper categorical representation.
+
+Data Normalization (Min-Max Scaling)
+
+scaler = MinMaxScaler() (from sklearn.preprocessing) df[numerical_cols]
+= scaler.fit_transform(df[numerical_cols]) — Rescales CreditScore, Age,
+Tenure, Balance, NumOfProducts, and EstimatedSalary to the range [0, 1]
+using: 𝑥 scaled = 𝑥 − 𝑥 min ⁡ 𝑥 max ⁡ − 𝑥 min ⁡ x scaled ​
+
+= x max ​
+
+−x min ​
+
+x−x min ​
+
+    ​
+
+Converting Categorical Variables to Numeric
+
+df = df.drop([‘RowNumber’, ‘Surname’, ‘CustomerId’], axis=1) — Drops
+identifier/high-cardinality text columns (axis=1 means columns) that
+aren’t useful as model features. df[‘Gender’] =
+df[‘Gender’].map({‘Female’: 0, ‘Male’: 1}) — Binary encoding for a
+2-category column. df = pd.get_dummies(df, columns=[‘Geography’],
+drop_first=True) — One-hot encodes Geography (France, Germany, Spain)
+into dummy columns. drop_first=True drops one category (France) to avoid
+multicollinearity (the dummy variable trap). df[dummy_cols] =
+df[dummy_cols].astype(int) — Converts the resulting boolean dummy
+columns (True/False) into 0/1 integers.
+
+5 Viva Questions for PR1
+
+What is data wrangling, and why is it necessary before analysis or ML?
+Answer: Data wrangling (data munging) is cleaning, formatting, and
+transforming raw data into an analysis-ready structure. Raw data often
+has missing values, wrong data types, different scales, and text
+categories that ML models cannot directly process. What is the
+difference between df.info() and df.describe()? Answer: df.info() gives
+metadata (column names, non-null counts, data types, memory usage),
+whereas df.describe() gives statistical summaries (mean, std, min,
+quartiles, max) for numeric columns. Why did you convert CustomerId to
+str and drop RowNumber, Surname, and CustomerId? Answer: They are unique
+identifiers/text labels with no predictive pattern; treating CustomerId
+as numeric could mislead calculations or models. When should you use
+Label/Binary Encoding vs. One-Hot Encoding (pd.get_dummies())? Answer:
+Use Label/map() encoding for binary or ordinal categories (where order
+matters, e.g., Low < Medium < High). Use One-Hot Encoding for nominal
+categories (no inherent order, like Geography) so the model doesn’t
+assume one country is “greater” than another. Why is drop_first=True
+used in pd.get_dummies(), and how does MinMaxScaler work? Answer:
+drop_first=True removes one redundant dummy column to prevent
+multicollinearity (dummy variable trap), since the dropped category is
+implied when all other dummies are 0. MinMaxScaler scales numeric values
+to [0, 1] so features with large ranges (like Balance or
+EstimatedSalary) don’t dominate smaller ones (like Tenure).
+
+Say “next” when you’re ready for PR2.
+
+next
+
+========================================================================
+PR2: Data Wrangling II – Data Pre-processing and Cleaning on Customer
+Feedback Analysis
+========================================================================
+
+Manual Reference: Pages 6–8 | Code: DSV_2_PR.ipynb Dataset: Custom
+10-row pd.DataFrame (Customer Id, Product, Rating, Review Length,
+Sentiment, Response Time)
+
+Objective (Manual)
+
+Create a Customer Feedback Analysis dataset, identify and handle missing
+values/inconsistencies, detect and treat outliers using the IQR method
+and boxplots, and apply a suitable data transformation.
+
+Key Lines & What They Do
+
+Creating Dataset & Checking Missing Values
+
+df = pd.DataFrame({…}) — Creates the 10-record feedback dataset
+containing np.nan values (Rating, Review Length, Response Time) and an
+extreme outlier (Response Time = 100). df.isnull().sum() — Counts
+missing values in each column before cleaning.
+
+Handling Missing Values (Imputation)
+
+df[‘Rating’] = df[‘Rating’].fillna(df[‘Rating’].median()) — Fills
+missing Rating values with the median. df[‘Review Length’] = df[‘Review
+Length’].fillna(df[‘Review Length’].mean()) — Fills missing Review
+Length with the mean. df[‘Response Time’] = df[‘Response
+Time’].fillna(df[‘Response Time’].mean()) — Fills missing Response Time
+with the mean. df.isnull().sum() — Re-checked afterwards to confirm all
+missing counts are 0.
+
+Outlier Detection & Treatment (IQR Method + Capping)
+
+def range(col): — Computes q1 = np.quantile(col, 0.25), q3 =
+np.quantile(col, 0.75), iqr = q3 - q1, and returns [q1 - 1.5 * iqr, q3 +
+1.5 * iqr]. for i in df: loop on int64/float64 columns — Checks every
+value val; if val < lower, sets df.loc[j, i] = lower, and if val >
+upper, sets df.loc[j, i] = upper (capping/Winsorizing outliers like
+Response Time = 100 to the IQR boundary instead of deleting rows).
+sns.boxplot(data=df) — Plots boxplots of the numeric columns to visually
+inspect spread and confirm outlier treatment.
+
+Data Transformation & Normalization
+
+sns.histplot(df[…], bins=…, kde=True, ax=axes[…]) — Plots histograms
+with a KDE curve to inspect the distribution shape. df[“log_rating”] =
+np.log1p(df[“Rating”]) — Applies log ⁡ ( 1 + 𝑥 ) log(1+x) transformation
+(also applied to Review Length and Response Time) to compress large
+values and reduce right skewness. df[“squared_rating”] = df[“Rating”]**2
+— Applies a square transformation ( 𝑥 2 x 2 ) to reduce left skewness.
+scaler = MinMaxScaler() and scaler.fit_transform(df[[“Rating”,
+“log_rating”, “squared_rating”]]) — Normalizes the original and
+transformed rating columns into the [0, 1] range.
+
+5 Viva Questions for PR2
+
+How does the Interquartile Range (IQR) method detect outliers? Answer:
+IQR = 𝑄 3 − 𝑄 1 IQR=Q 3 ​
+
+−Q 1 ​
+
+. Any value below 𝑄 1 − 1.5 × IQR Q 1 ​
+
+−1.5×IQR (lower fence) or above 𝑄 3 + 1.5 × IQR Q 3 ​
+
++1.5×IQR (upper fence) is flagged as an outlier. When should you impute
+missing values with the median instead of the mean? Answer: Use the
+median when the column has outliers or a skewed distribution (since the
+mean gets pulled by extreme values), and use the mean when the data is
+roughly symmetric without extreme outliers. What is the difference
+between dropping outliers and capping them (as done in the notebook)?
+Answer: Dropping removes the entire row (losing other valid column
+values, which is costly on small datasets like 10 rows). Capping
+(Winsorizing) replaces outliers with the nearest valid fence (lower or
+upper), preserving the record while limiting distortion. Why is
+np.log1p(x) preferred over np.log(x) in data transformations? Answer:
+np.log1p(x) computes log ⁡ ( 1 + 𝑥 ) log(1+x), which avoids − ∞ −∞ /
+domain errors when 𝑥 = 0 x=0 while still reducing right skewness. What
+is skewness, and how do log vs. square transformations affect it?
+Answer: Skewness measures asymmetry in a distribution. A log (or
+square-root) transform compresses large values to fix right-skewed
+(positive skew) data, whereas a square ( 𝑥 2 x 2 ) transform stretches
+larger values to fix left-skewed (negative skew) data.
+
+Say “next” when you’re ready for PR3.
+
+next
+
+========================================================================
+PR3: Descriptive Statistics – Measures of Central Tendency and
+Variability
+========================================================================
+
+Manual Reference: Pages 9–11 | Code: DSV_3_PR.ipynb Dataset:
+sales_data_sample2.csv (grouped by PRODUCTLINE on numeric column SALES)
+
+Objective (Manual)
+
+Compute grouped summary statistics (mean, median, min, max, std) of a
+numeric variable by a categorical variable, and display detailed
+descriptive statistics (describe(), percentiles) for three specific
+product categories (e.g., “Classic Cars”, “Motorcycles”, “Planes” in the
+notebook).
+
+Key Lines & What They Do
+
+Loading Data with Encoding
+
+df = pd.read_csv(“sales_data_sample2.csv”, encoding=“latin1”) — Reads
+the CSV file using latin1 encoding to avoid UnicodeDecodeError from
+special characters in the sales data.
+
+Grouped Summary Statistics (groupby + agg)
+
+summary = df.groupby(category)[numeric].agg(Mean=“mean”,
+Median=“median”, Minimum=“min”, Maximum=“max”, Standard_Deviation=“std”)
+— Splits df by “PRODUCTLINE” and aggregates “SALES” into a clean summary
+table with custom column names.
+
+Collecting Values per Group
+
+sales_list = df.groupby(“PRODUCTLINE”)[“SALES”].apply(list) — Groups all
+SALES entries for each PRODUCTLINE into a list.
+
+Filtering Specific Categories
+
+categories = [“Classic Cars”, “Motorcycles”, “Planes”] filtered_data =
+df[df[“PRODUCTLINE”].isin(categories)] — Filters the DataFrame to keep
+only rows belonging to those 3 categories.
+
+Detailed Central Tendency & Variability per Category
+
+data = df[df[“PRODUCTLINE”] == category][“SALES”] — Extracts the SALES
+series for one category at a time. data.mean(), data.median() — Measures
+of central tendency. data.min(), data.max(), data.std(), data.var() —
+Measures of spread/variability. data.quantile(0.25), 0.50, 0.75, 0.90 —
+Computes the 25th, 50th (median), 75th, and 90th percentiles.
+
+One-Line Statistical Summary (describe())
+
+statistics = filtered_data.groupby(“PRODUCTLINE”)[“SALES”].describe() —
+Outputs count, mean, std, min, 25%, 50%, 75%, and max side by side for
+the 3 selected categories.
+
+5 Viva Questions for PR3
+
+What is the difference between measures of central tendency and measures
+of variability? Answer: Central tendency (mean, median, mode) describes
+the typical or center value of a dataset. Variability (range, variance,
+standard deviation, IQR/percentiles) describes how spread out the values
+are around that center. How does df.groupby() work internally in Pandas?
+Answer: It follows the split-apply-combine pattern: splits the DataFrame
+into groups based on unique category values, applies an aggregation
+function (mean, std, etc.) to each group, and combines the results into
+a new DataFrame/Series. Why is encoding=“latin1” used in pd.read_csv()?
+Answer: By default, Pandas expects utf-8 encoding. Many real-world CSVs
+(like sales_data_sample2.csv) contain Western European characters
+encoded in latin1 (ISO-8859-1), so specifying encoding=“latin1” prevents
+decoding errors. What is the relationship between variance and standard
+deviation? Answer: Standard deviation is the square root of variance ( 𝜎
+= 𝜎 2 σ= σ 2 ​
+
+). Standard deviation is easier to interpret because it is in the same
+units as the original data (e.g., dollars for SALES), whereas variance
+is in squared units. What does data.quantile(0.50) equal, and why
+compute grouped statistics instead of overall statistics? Answer: The
+50th percentile (0.50 quantile) equals the median. Grouping by category
+reveals differences between segments (e.g., Classic Cars
+vs. Motorcycles) that would be hidden in a single overall average.
